@@ -1,0 +1,15 @@
+<!doctype html><html lang="da"><head><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#073b42"><title>Min portfolio</title>
+<link rel=manifest href="app.webmanifest"><link rel=apple-touch-icon href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+<script defer src="app.js"></script>
+<script defer src="pdf.js"></script>
+</head><body>
+<main><header><span class=logo id=logo></span><h1 id=title title="Rediger portfolioens navn"></h1><button class="end glass" id=pdfButton onclick="pdfPanel()" aria-label="Eksportér til PDF" style="font-size:14px">PDF</button><button class="glass" id=search aria-label="Søg"></button><button class=glass id=settings aria-label="Indstillinger"></button><button class=primary id=add></button></header>
+<div class="tools">
+<span id="local">Gemt på denne enhed</span>
+<button id="install" onclick="installHelp()">Installér app</button>
+<button onclick="shareApp()">Del app</button>
+</div>
+<nav style="margin-top:10px"><button class=glass id=all></button><div id=tabs></div></nav><div class=row id=heading></div><div id=board>Henter portfolio …</div></main><dialog id=modal></dialog><div id=msg role=status></div>
+</body></html>
