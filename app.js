@@ -29,17 +29,26 @@ $('title').textContent=document.title=data.title;columns=cols()
 $('tabs').innerHTML=data.sections.map((s,i)=>'<button class="'+(idx===i?'active':'')+'" onclick="go('+i+')">'+esc(s.name)+'</button>').join('')
 let active=document.querySelector('.active');$('tabs').scrollLeft=active.offsetLeft-$('tabs').offsetLeft-$('tabs').clientWidth/2+active.offsetWidth/2
 $('heading').innerHTML='<h2>'+esc(current().name)+'</h2><span class=count>'+current().posts.length+' opslag</span><button aria-label="Rediger afsnit" onclick="section(idx)">'+icon('more')+'</button>'
-let board=$('board');board.innerHTML='<div class=col></div>'.repeat(columns)
+let board=$('board');board.replaceChildren()
 if(!current().posts.length)emptyBoard(board)
 current().posts.forEach((p,i)=>{
 let card=document.createElement('article');card.dataset.i=i;card.tabIndex=0;
-card.innerHTML=(p.img?'<img loading=lazy draggable=false alt="'+esc(p.title)+'" src="'+esc(p.img)+'">':'')+'<button class=more aria-label="Opslagsmenu">'+icon('more')+'</button><div class="copy '+(!p.img?'noimg':'')+'">'+(p.title?'<h3>'+esc(p.title)+'</h3>':'')+'<p class=cut>'+esc(p.body)+'</p></div><footer>'+icon('date')+dateText(p)+'<button class=end aria-label="Flyt opslag" title="Træk for at flytte · Klik for at vælge placering">'+icon('grip')+'</button></footer>'
+card.innerHTML=(p.img?'<img loading=lazy draggable=false alt="'+esc(p.title)+'" src="'+esc(p.img)+'">':'')+'<button class=more aria-label="Opslagsmenu">'+icon('more')+'</button><div class="copy '+(!p.img?'noimg':'')+'">'+(p.title?'<h3>'+esc(p.title)+'</h3>':'')+'<p class=cut>'+esc(p.body)+'</p></div><footer><span class="position" aria-label="Opslag '+(i+1)+'">'+String(i+1).padStart(2,'0')+'</span>'+icon('date')+dateText(p)+'<button class=end aria-label="Flyt opslag" title="Træk for at flytte · Klik for at vælge placering">'+icon('grip')+'</button></footer>'
 card.onclick=e=>{if(Date.now()<ignore)return;e.target.closest('.more')?menu(i):e.target.closest('button')?move(i):view(i)}
 card.onkeydown=e=>{if(e.key==='Enter'&&e.target===card)view(i)}
 card.querySelector('footer button').onpointerdown=e=>drag(e,i,card)
-board.children[i%columns].append(card)
+board.append(card)
 })
-document.querySelectorAll('.cut').forEach(p=>{if(p.scrollHeight>p.clientHeight+2)p.insertAdjacentHTML('afterend','<b class=read>Læs mere</b>')})
+updateReadMore()
+}
+function updateReadMore(){
+ const cards=Array.from(document.querySelectorAll('#board .copy'))
+ const clipped=cards.map(copy=>Array.from(copy.querySelectorAll('h3,.cut')).some(el=>el.scrollHeight>el.clientHeight+1))
+ cards.forEach((copy,i)=>{
+  const label=copy.querySelector('.read')
+  if(clipped[i]&&!label)copy.insertAdjacentHTML('beforeend','<b class="read">Læs mere</b>')
+  if(!clipped[i]&&label)label.remove()
+ })
 }
 let ignore=0,stopDrag=null
 function insertionAt(x,y,rects,source,ncols){
@@ -247,7 +256,7 @@ async function init(){
  $('all').onclick=sections
  $('add').onclick=addMenu
  $('search').onclick=search
- window.onresize=()=>{if(columns!==cols())render()}
+ window.onresize=()=>{if(columns!==cols())render();else requestAnimationFrame(updateReadMore)}
  render()
  $('install').hidden=matchMedia('(display-mode: standalone)').matches||!!navigator.standalone
  window.addEventListener('appinstalled',()=>{$('install').hidden=true})
