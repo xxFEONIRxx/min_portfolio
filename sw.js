@@ -1,7 +1,7 @@
 // Skift versionen, når du udgiver nye filer.
 const scope = self.registration.scope
 const prefix = 'min-portfolio:' + new URL(scope).pathname + ':'
-const cacheName = prefix + '1.1.0'
+const cacheName = prefix + '1.2.0'
 const files = [
   './', 'index.html', 'styles.css', 'app.js', 'pdf.js', 'app.webmanifest',
   'icon-180.png', 'icon-192.png', 'icon-512.png',

@@ -125,3 +125,18 @@ h1{min-width:0}
 .empty{margin:0}.empty .art{width:120px;height:74px}.actions button{font-size:14px}
 header h1{font-size:18px}header{gap:4px}header button{min-width:38px}
 }
+
+.tools{flex-wrap:wrap}
+#books{color:#dcffbc;border:1px solid #ffffff55}
+.newBook{width:100%;margin:12px 0}
+.book{display:flex;align-items:center;margin:10px 0;border:1px solid #d5e4e0;border-radius:15px}
+.book.chosen{flex-wrap:wrap;background:#e8faf6;border-color:#138071}
+.book .openBook{flex:1;min-width:0;text-align:left;justify-content:flex-start;padding:15px 10px;overflow-wrap:anywhere}
+.openBook svg{flex:none;color:#12796c}
+.openBook small{display:block;color:#436769;margin-top:4px;font-weight:500}
+.book .archiveBook{color:#336661;font-size:13px;padding:8px}
+#bookList summary{cursor:pointer;padding:14px 0;color:#265856}
+.book .erase{flex-basis:100%;border-top:1px solid #c6deda;border-radius:0;font-size:14px}
+#eraseNow{color:white;background:#ad302a;padding:0 12px}
+#eraseNow:disabled{opacity:.42}
+#eraseForm strong{overflow-wrap:anywhere}

@@ -24,6 +24,14 @@ Se [GitHubs vejledning om Pages](https://docs.github.com/en/pages/getting-starte
 
 Åbn appen fra ikonet, og vent på **Klar offline**. Prøv derefter i flytilstand. Kamera og valg af billeder afhænger af telefonens browser og tilladelser.
 
+## Mine portfolier
+
+Åbn **Mine portfolier** for at skifte mellem portfolier eller vælge **Ny portfolio**. En eksisterende portfolio bevares ved opdatering i samme browser.
+
+- **Arkivér** flytter en portfolio til **Arkiverede portfolier**. Brug **Gendan** for at flytte den tilbage.
+- Åbn den portfolio, du vil slette. Tryk på **Mine portfolier**, vælg **Slet permanent**, og skriv **SLET**. Alle dens opslag og billeder på enheden slettes. Hentede kopier bevares.
+- Gem en sikkerhedskopi af hver portfolio for sig. PDF og indlæsning af sikkerhedskopier gælder kun den åbne portfolio.
+
 ## Første projekt
 
 - Tryk på navnet for at omdøbe portfolien. Brug menuen ved **Mit første projekt** til at omdøbe afsnittet.
@@ -34,7 +42,7 @@ Se [GitHubs vejledning om Pages](https://docs.github.com/en/pages/getting-starte
 
 ## Lagring og privatliv
 
-Appen gemmer én portfolio lokalt i IndexedDB i den aktuelle browser eller installerede webapp. På samme brugerprofil kan andre med adgang til browseren også se indholdet. Der er ingen automatisk synkronisering, login, sporing eller fælles redigering. Appen sender ingen opslag eller billeder til GitHub. Webhotellet modtager almindelige forespørgsler efter appens filer.
+Appen gemmer dine portfolier lokalt i IndexedDB i den aktuelle browser eller installerede webapp. På samme brugerprofil kan andre med adgang til browseren også se indholdet. Der er ingen automatisk synkronisering, login, sporing eller fælles redigering. Appen sender ingen opslag eller billeder til GitHub. Webhotellet modtager almindelige forespørgsler efter appens filer.
 
 Gem en sikkerhedskopi regelmæssigt og før skift af enhed, browser, installation eller webadresse. Data kan gå tabt, hvis browseren rydder lageret eller appen fjernes. For at flytte dine oplysninger skal du åbne **Indlæs sikkerhedskopi** på den nye enhed. Indlæsning erstatter den aktuelle portfolio efter bekræftelse. Undgå at redigere den samme portfolio i to faner ad gangen.
 

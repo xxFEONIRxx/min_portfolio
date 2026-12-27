@@ -5,16 +5,160 @@ function show(t,b){modal.innerHTML='<div class=row><h2>'+esc(t)+'</h2><button cl
 function note(t){$('msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('msg').textContent='',2900)}
 function current(){return data.sections[idx]}
 function selected(i){return current().posts[i]}
-function openDB(){return new Promise((ok,no)=>{let r=indexedDB.open(storageKey,1);r.onupgradeneeded=()=>r.result.createObjectStore('portfolio');r.onerror=()=>no(r.error);r.onsuccess=()=>{db=r.result;let q=db.transaction('portfolio').objectStore('portfolio').get('data');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}})}
+let bookId,revision
 const countPosts=d=>d.sections.reduce((n,s)=>n+s.posts.length,0)
-function persist(d){return new Promise((ok,no)=>{const tx=db.transaction('portfolio','readwrite');tx.oncomplete=ok;tx.onabort=no;tx.objectStore('portfolio').put(d,'data')})}
-
+const describe=d=>({title:d.title,sections:d.sections.length,posts:countPosts(d)})
+const blank=(title,name)=>({title,sections:[{name,posts:[]}]})
+function openDB(){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open(storageKey,2)
+  req.onblocked=()=>{$('board').textContent='Luk andre faner med Min portfolio for at afslutte opdateringen.'}
+  req.onupgradeneeded=e=>{
+   // Reuse the original record in place. Never duplicate the photos.
+   const store=e.oldVersion?req.transaction.objectStore('portfolio'):req.result.createObjectStore('portfolio')
+   const read=store.get('data')
+   read.onsuccess=()=>{
+    const first=read.result||blank('Min portfolio','Mit første projekt')
+    if(!read.result)store.add(first,'data')
+    store.add({last:'data',rows:[{id:'data',rev:1,...describe(first)}]},'catalog')
+   }
+  }
+  req.onerror=()=>reject(req.error)
+  req.onsuccess=()=>{
+   db=req.result
+   db.onversionchange=()=>db.close()
+   const requested=new URL(location.href).searchParams.get('portfolio')
+   transact((books,store)=>{
+    const row=books.rows.find(r=>r.id===requested)||books.rows.find(r=>r.id===books.last&&!r.archived)||books.rows.find(r=>!r.archived)
+    if(!row)return
+    bookId=books.last=row.id
+    revision=row.rev
+    const read=store.get(bookId)
+    read.onsuccess=()=>{data=read.result}
+   }).then(resolve,reject)
+  }
+ })
+}
+// Check the current revision and update the overview and photos atomically.
+function transact(edit){
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('portfolio',edit?'readwrite':'readonly')
+  const store=tx.objectStore('portfolio'),read=store.get('catalog')
+  let failure
+  read.onsuccess=()=>{
+   if(!edit)return
+   try{edit(read.result,store);store.put(read.result,'catalog')}
+   catch(e){failure=e;tx.abort()}
+  }
+  tx.oncomplete=()=>resolve(read.result)
+  tx.onabort=()=>reject(failure||tx.error)
+ })
+}
+function checked(books,id,rev){
+ const row=books.rows.find(r=>r.id===id)
+ if(!row||row.rev!==rev)throw Error('stale')
+ return row
+}
+async function persist(d){
+ await transact((books,store)=>{
+  const row=checked(books,bookId,revision)
+  Object.assign(row,describe(d));row.rev++
+  store.put(d,bookId)
+ })
+ revision++
+}
+function saveError(e){
+ alert(e.message==='stale'?'Portfolioen er ændret eller slettet i en anden fane. Genindlæs siden.':'Kunne ikke gemme. Kontrollér ledig plads og adgang til lokal lagring.')
+}
+function switchBook(id){
+ const url=new URL(location.href)
+ if(id)url.searchParams.set('portfolio',id)
+ else url.searchParams.delete('portfolio')
+ location.replace(url.href)
+}
+async function catalog(){
+ if(writing)return
+ show('Mine portfolier','<button class="primary newBook" onclick="newPortfolio()">'+icon('plus')+' Ny portfolio</button><div id="bookList"></div><p class="tiny">Portfolier gemmes på denne enhed. PDF og sikkerhedskopi gælder kun den åbne portfolio.</p>')
+ const list=$('bookList')
+ try{
+  const {rows}=await transact()
+  if(!list.isConnected)return
+  const archive=document.createElement('details')
+  const n=rows.filter(b=>b.archived).length
+  archive.innerHTML='<summary>Arkiverede portfolier ('+n+')</summary>'
+  for(const row of rows){
+   const selected=row.id===bookId,line=document.createElement('div')
+   line.className='book'+(selected?' chosen':'')
+   line.innerHTML='<button class="openBook">'+icon('logo')+'<span><strong>'+esc(row.title)+'</strong><small>'+row.sections+' afsnit · '+row.posts+' opslag'+(selected?' · Åben':'')+'</small></span></button><button class="archiveBook">'+(row.archived?'Gendan':'Arkivér')+'</button>'
+   line.firstChild.onclick=()=>selected&&revision===row.rev?modal.close():switchBook(row.id)
+   line.lastChild.onclick=async()=>{
+    if(!row.archived&&!confirm('Arkivér “'+row.title+'”? Du kan gendanne den senere.'))return
+    try{
+     await transact(books=>{checked(books,row.id,row.rev).archived=!row.archived})
+     await catalog()
+    }catch(e){saveError(e)}
+   }
+   if(selected){
+    const remove=document.createElement('button')
+    remove.className='erase danger'
+    remove.innerHTML=icon('trash')+' Slet permanent'
+    remove.onclick=()=>row.rev===revision?confirmDeletion(row):saveError(Error('stale'))
+    line.append(remove)
+    archive.open=!!row.archived
+   }
+   if(row.archived)archive.append(line)
+   else if(selected)list.prepend(line)
+   else list.append(line)
+  }
+  if(n)list.append(archive)
+  if(!rows.length)list.textContent='Her er endnu ingen portfolier.'
+ }catch{list.textContent='Kunne ikke hente oversigten. Prøv at genindlæse.'}
+}
+function newPortfolio(){
+ show('Ny portfolio','<form id="newForm"><label>Portfolioens navn<input id="bookTitle" maxlength="100" required></label><label>Første afsnit<input id="bookSection" maxlength="100" value="Mit første projekt" required></label><div class=row><button type="button" onclick="catalog()">Tilbage</button><button class="end primary">Opret portfolio</button></div></form>')
+ $('bookTitle').focus()
+ $('newForm').onsubmit=async e=>{
+  e.preventDefault()
+  const title=$('bookTitle').value.trim(),name=$('bookSection').value.trim()
+  if(!title||!name)return alert('Udfyld begge navne.')
+  if(writing)return
+  writing=true
+  try{
+   const id=crypto.randomUUID(),d=blank(title,name)
+   await transact((books,store)=>{
+    store.add(d,id)
+    books.rows.unshift({id,rev:1,...describe(d)})
+    books.last=id
+   })
+   switchBook(id)
+  }catch(e){writing=false;saveError(e)}
+ }
+}
+function confirmDeletion(row){
+ show('Slet permanent?','<form id="eraseForm"><p><strong>'+esc(row.title)+'</strong><br>'+row.sections+' afsnit · '+row.posts+' opslag</p><p>Alle afsnit, opslag og billeder i denne portfolio slettes fra denne enhed. Du kan ikke fortryde. Hentede sikkerhedskopier bevares.</p><label>Skriv SLET for at bekræfte<input id="eraseWord" autocapitalize="characters" autocomplete="off" spellcheck="false" required></label><div class=row><button type="button" onclick="catalog()">Annuller</button><button id="eraseNow" class=end disabled>Slet permanent</button></div></form>')
+ const word=$('eraseWord'),button=$('eraseNow')
+ word.oninput=()=>button.disabled=word.value.trim()!=='SLET'
+ $('eraseForm').onsubmit=async e=>{
+  e.preventDefault()
+  if(writing||button.disabled||word.value.trim()!=='SLET'||row.id!==bookId)return
+  writing=true
+  try{
+   await transact((books,store)=>{
+    checked(books,row.id,row.rev)
+    store.delete(row.id)
+    books.rows=books.rows.filter(r=>r.id!==row.id)
+    if(books.last===row.id)books.last=null
+   })
+   switchBook(null)
+  }catch(e){writing=false;saveError(e)}
+ }
+}
 const storageKey='min-portfolio:'+new URL('./',location.href).pathname
 async function change(fn,message='Gemt på denne enhed'){
  if(writing)return false
  let prev=structuredClone(data),old=idx;writing=true
  try{fn();await persist(data)}
- catch(e){data=prev;idx=old;alert('Kunne ikke gemme. Kontrollér ledig plads og adgang til lokal lagring.');return false}
+ catch(e){data=prev;idx=old;saveError(e);return false}
  finally{writing=false}
  modal.close();render();note(message);return true
 }
@@ -188,7 +332,7 @@ function emptyBoard(board){
  ${first?'<button onclick="settings()">Navngiv portfolio</button><small>Gem en sikkerhedskopi, før du skifter enhed.</small>':''}</section>`
 }
 function settings(){
- show('Din portfolio','<label>Navn<input id=rename value="'+esc(data.title)+'"></label><button class=primary onclick="renameBoard()">Gem navn</button><hr style="border:1px solid #eee;margin:20px 0"><p>Opslag gemmes i denne browser eller installerede app. Gem en sikkerhedskopi, før du rydder browserdata, skifter enhed eller afinstallerer appen.</p>'+opt('list','Administrer afsnit','sections()')+opt('down','Eksportér til PDF','pdfPanel()','soft')+opt('down','Gem sikkerhedskopi','backup()')+opt('move','Indlæs sikkerhedskopi','restore()')+opt('plus','Installér app','installHelp()'))
+ show('Din portfolio','<label>Navn<input id=rename value="'+esc(data.title)+'"></label><button class=primary onclick="renameBoard()">Gem navn</button><hr style="border:1px solid #eee;margin:20px 0"><p>Opslag gemmes i denne browser eller installerede app. Gem en sikkerhedskopi, før du rydder browserdata, skifter enhed eller afinstallerer appen.</p>'+opt('logo','Mine portfolier','catalog()')+opt('list','Administrer afsnit','sections()')+opt('down','Eksportér til PDF','pdfPanel()','soft')+opt('down','Gem sikkerhedskopi','backup()')+opt('move','Indlæs sikkerhedskopi','restore()')+opt('plus','Installér app','installHelp()'))
 }
 function backup(){
  const blob=new Blob([JSON.stringify({version:1,data})],{type:'application/json'})
@@ -246,7 +390,7 @@ async function copyAppLink(b){
 }
 async function init(){
  if(location.protocol==='file:')throw Error('Åbn appen via GitHub Pages eller en lokal webserver.')
- data=await openDB()||{title:'Min portfolio',sections:[{name:'Mit første projekt',posts:[]}]}
+ await openDB()
  $('logo').innerHTML=icon('logo')
  $('add').innerHTML=icon('plus')+' Nyt opslag'
  $('all').innerHTML=icon('list')+' Afsnit'
@@ -256,8 +400,16 @@ async function init(){
  $('all').onclick=sections
  $('add').onclick=addMenu
  $('search').onclick=search
+ if(!data){
+  $('title').textContent='Mine portfolier'
+  $('title').onclick=catalog
+  for(const el of document.querySelectorAll('header button,nav,#heading'))el.hidden=true
+  $('board').innerHTML='<button class="primary" onclick="catalog()">Vælg eller opret portfolio</button>'
+  await catalog()
+ }else{
  window.onresize=()=>{if(columns!==cols())render();else requestAnimationFrame(updateReadMore)}
  render()
+ }
  $('install').hidden=matchMedia('(display-mode: standalone)').matches||!!navigator.standalone
  window.addEventListener('appinstalled',()=>{$('install').hidden=true})
  if('serviceWorker' in navigator){
